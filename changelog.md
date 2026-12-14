@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) (you find TL;DR at the end of this change log),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Fixed
+* `flotiq import` (and space synchronization) failed on content types with required relation fields - relations are now also removed from `required` until the definitions are restored #28286
+
 ## [3.0.1]
 ### Changed
 * Dependencies update #28291

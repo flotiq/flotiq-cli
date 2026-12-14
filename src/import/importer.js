@@ -17,7 +17,46 @@ const __filename = fileURLToPath(import.meta.url);
 
 const WEBHOOKS_MESSAGE_403 = 'It looks like the api key does not have access to webhooks, it continues without deactivating webhooks';
 
+/**
+ * Relation values are stripped from objects in pass 3 and only restored in pass 4,
+ * so a relation field that stays required makes pass 3 fail validation.
+ * Drops relation (datasource) fields from `required`, also inside list fields;
+ * the original definitions, restored in pass 5, bring `required` back.
+ */
+function dropRequiredRelations(schemaNode, propertiesConfig) {
+    if (!schemaNode || !propertiesConfig) {
+        return false;
+    }
+
+    let changed = false;
+    const properties = schemaNode.allOf?.[1]?.properties ?? schemaNode.properties ?? {};
+    const requiredHolders = [schemaNode, schemaNode.allOf?.[1]]
+        .filter(holder => Array.isArray(holder?.required));
+
+    for (const [name, config] of Object.entries(propertiesConfig)) {
+        if (config?.inputType === 'datasource') {
+            for (const holder of requiredHolders) {
+                if (holder.required.includes(name)) {
+                    holder.required = holder.required.filter(field => field !== name);
+                    changed = true;
+                }
+            }
+        }
+
+        if (config?.items?.propertiesConfig && properties[name]?.items) {
+            changed = dropRequiredRelations(properties[name].items, config.items.propertiesConfig) || changed;
+        }
+    }
+
+    return changed;
+}
+
 function hasRelationshipConstraints(contentTypeDefinition) {
+    const droppedRequired = dropRequiredRelations(
+        contentTypeDefinition.schemaDefinition,
+        contentTypeDefinition.metaDefinition?.propertiesConfig
+    );
+
     return traverse(contentTypeDefinition)
         .reduce(function (haveConstraints, node) {
             if (this.key === 'minItems') {
@@ -35,7 +74,7 @@ function hasRelationshipConstraints(contentTypeDefinition) {
             }
 
             return haveConstraints;
-        }, false);
+        }, droppedRequired);
 }
 
 async function restoreDefinitions(remoteContentTypeDefinitions, brokenConstraints, flotiqApi, pass = '5') {
@@ -505,4 +544,4 @@ async function handler(argv) {
 
 }
 
-export { handler, importer };
+export { handler, importer, hasRelationshipConstraints };
