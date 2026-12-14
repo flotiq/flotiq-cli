@@ -180,6 +180,95 @@ This command will import Content Objects from an MS Excel file to the given Cont
 * `--hideResults` or `--hr` - information about the import process will not appear in the console
 * `--updateExisting` or `--ue` - if content objects with a given id already exist in the Flotiq account, they will be updated
 
+### Synchronize Content Objects with a CSV file
+
+`flotiq csv-sync [ctdName] [filePath] [flotiqApiKey]`
+
+This command makes the Content Objects of the given Content Type match a CSV file: objects missing in the file are deleted, changed ones are updated and new ones are created. Objects are matched by `id`. Unchanged objects are not sent at all, so repeated imports of a large file are fast.
+
+Before anything is changed, the command:
+
+1. validates the whole file (missing columns, invalid values, empty or duplicated ids) and stops on any error,
+2. fetches all objects of the Content Type and shows the plan (`DELETE`, `UPDATE`, `APPEND`, `LEAVE` counts),
+3. asks for confirmation,
+4. saves a backup of the current objects and verifies it.
+
+**Parameters**
+
+* `ctdName` - API name of the Content Type Definition to synchronize
+* `filePath` - CSV file with the desired state of the Content Type
+* `flotiqApiKey` - API key to your Flotiq account with read and write permissions (read only is enough for `--dryRun`)
+
+**Flags**
+
+* `--mapping` or `-m` - JSON file describing how CSV columns become object fields (see below); without it, columns are copied 1:1 and an `id` column is required
+* `--delimiter` or `-d` - CSV delimiter, default: `delimiter` from the mapping or `,`
+* `--dryRun` - show the plan, change nothing
+* `--showPlan` - list ids of objects to delete, update and append
+* `--updateOnly` - do not delete objects missing in the file
+* `--forceRecreate` - delete and create changed objects instead of updating them
+* `--maxDelete=[number|percent]` - abort when the plan deletes more objects, e.g. `--maxDelete=100` or `--maxDelete=10%`
+* `--batchLimit` or `--bl` - number of Content Objects sent per batch call, default: 100
+* `--maxFailedBatches=[number]` - stop after this many failed batch calls, default: 1 (stop at the first error); `0` sends every batch and reports all errors
+* `--no-backup` - skip the backup
+* `--backupDir` - backup directory, default: `./backup-<ctdName>-<date>`; with `--dryRun` the backup is written anyway
+* `--restore=[backupDir]` - restore the Content Type from a backup instead of a CSV file
+* `--yes` or `-y` - do not ask for confirmation (required when not running in a terminal)
+* `--flotiqApiUrl` - Flotiq API URL, default: `FLOTIQ_API_URL` or `https://api.flotiq.com`
+
+**Backup and restore**
+
+The backup uses the same layout as `flotiq export` (`ContentType<Name>/ContentTypeDefinition.json` and `contentObject<Name>.json`). To undo a synchronization, run:
+
+```
+flotiq csv-sync store --restore ./backup-store-2026-12-14T113000 --dryRun
+flotiq csv-sync store --restore ./backup-store-2026-12-14T113000
+```
+
+Restore uses the same plan as the CSV import: it deletes objects created since the backup, recreates deleted ones and reverts changed ones, without emptying the Content Type first.
+
+**Mapping file**
+
+```json
+{
+  "delimiter": "|",
+  "fields": {
+    "id": { "from": "StoreID", "type": "trim" },
+    "name": "StoreName",
+    "active": { "from": "Status", "type": "boolean", "trueValues": ["1"] },
+    "location": { "type": "geo", "lat": "Latitude", "lon": "Longitude" },
+    "services": { "from": "Services", "type": "list", "omitEmpty": true, "item": { "key": "$value", "is_available": "true" } },
+    "attributes": {
+      "type": "array",
+      "items": [
+        {
+          "type": "object", "skipIfEmpty": "Colors",
+          "fields": {
+            "category": { "const": "Device" },
+            "values": { "from": "Colors", "type": "list", "item": { "value": "$value" } }
+          }
+        }
+      ]
+    },
+    "opening_hours": { "type": "js", "module": "./hours.mjs", "export": "openingHours", "columns": ["OpenMonday"] }
+  }
+}
+```
+
+Field types:
+
+* `"Column"` or `{ "from": "Column" }` - value copied as is
+* `trim`, `number` - trimmed string, number
+* `boolean` - `true` when the value is one of `trueValues` (default: `1`, `true`, `yes`)
+* `const` - `{ "const": <any JSON value> }`
+* `geo` - `{ "lat": "Column", "lon": "Column" }` → `{ lat, lon }` numbers
+* `list` - value split by `separator` (default `,`); each item is put into the `item` template in place of `"$value"` (default: the item itself); `trimItems: true` trims the items
+* `object` - nested object with its own `fields`
+* `array` - list of field specs, empty results are skipped
+* `js` - function exported from an ES module (use the `.mjs` extension), called with the CSV row and `options`; `columns` lists CSV columns it reads, so they are validated too
+
+Modifiers available on every field: `omitEmpty: true` (leave the field out when the value is empty) and `skipIfEmpty: "Column"` (or a list of columns: skip the field / array item when they are all empty). Module paths are relative to the mapping file.
+
 ### Display stats
 
 `flotiq stats [flotiqApiKey]`
