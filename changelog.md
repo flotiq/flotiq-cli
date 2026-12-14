@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+* `flotiq csv-sync` - synchronize a Content Type with a CSV file (declarative column mapping, dry run, delete/update/append plan, verified backup before changes, `--restore`, stop on the first failed batch)
+
 ### Fixed
 * `flotiq import` (and space synchronization) failed on content types with required relation fields - relations are now also removed from `required` until the definitions are restored #28286
 

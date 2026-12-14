@@ -12,6 +12,7 @@ import statsCommand from "../stats/command.js";
 import wordpressImportCommand from "../wordpress-import/command.js";
 import contentfulImportCommand from "../contentful-import/command.js";
 import { excelExportCommand, excelImportCommand } from "../excel/command.js";
+import csvSyncCommand from "../csv-sync/command.js";
 import { checkCommand } from "./helpers.js";
 
 const yargs = yargsFactory(hideBin(process.argv));
@@ -39,6 +40,7 @@ const argv = await yargs
     .command(sdkCommand)
     .command(excelExportCommand)
     .command(excelImportCommand)
+    .command(csvSyncCommand)
     .command(statsCommand)
     .help()
     .parseAsync();

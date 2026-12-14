@@ -31,6 +31,7 @@
     "axios": "^1.20.0",
     "cli-table3": "^0.6.5",
     "contentful-export": "^7.22.5",
+    "csv-parse": "^5",
     "dotenv": "^16.6.1",
     "flotiq-excel-migrator": "^1.1.1",
     "flotiq-wordpress-import": "^1.2.2",
