@@ -81,6 +81,33 @@ describe("csv-sync runSync", () => {
         expect(result).toEqual({ deleted: 1, updated: 1, appended: 1, errors: [], stopped: false, notSent: 0 });
     });
 
+    it("updates objects matched by matchBy under their Flotiq ids", async () => {
+        const remote = [
+            { id: "uuid-1", ExternalId: "S1", name: "A", internal: { contentType: "store" } },
+            { id: "uuid-2", ExternalId: "S2", name: "B", internal: { contentType: "store" } },
+        ];
+        const { http, mock } = setup(remote);
+        const bodies = [];
+        mock.onPost("/content/store/batch?updateExisting=true").reply((config) => {
+            const body = JSON.parse(config.data);
+            bodies.push(body);
+            return [200, { batch_success_count: body.length, batch_error_count: 0, errors: [] }];
+        });
+
+        const { plan } = await runSync({
+            http,
+            ctdName: "store",
+            desired: [{ ExternalId: "S1", name: "A" }, { ExternalId: "S2", name: "B2" }],
+            options: { matchBy: "ExternalId", backup: false, maxDelete: "0" },
+            confirm: async () => true,
+            log,
+        });
+
+        expect(plan.toDelete).toEqual([]);
+        expect(plan.unchanged).toEqual(["uuid-1"]);
+        expect(bodies).toEqual([[{ id: "uuid-2", ExternalId: "S2", name: "B2" }]]);
+    });
+
     it("stops before the backup and any change when the user declines", async () => {
         const { http, mock } = setup(existing);
         const backupDir = path.join(await fs.mkdtemp(path.join(os.tmpdir(), "csv-sync-")), "backup");

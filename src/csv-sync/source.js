@@ -1,7 +1,7 @@
 import { readCsv } from "./csv.js";
 import { createMapper, findMissingColumns, loadMapping } from "./mapping.js";
 import { readBackup } from "./backup.js";
-import { stripMetadata } from "./planner.js";
+import { matchKey, stripMetadata } from "./planner.js";
 
 const MAX_REPORTED_ERRORS = 20;
 
@@ -17,10 +17,10 @@ function throwCollected(title, errors) {
 
 /**
  * Reads the CSV file and maps every row to a Flotiq object.
- * Every problem (missing columns, bad values, missing or duplicated ids) is collected
+ * Every problem (missing columns, bad values, missing or duplicated ids or `matchBy` values) is collected
  * and reported at once, before anything is sent to Flotiq.
  */
-async function loadObjectsFromCsv({ filePath, mappingPath, delimiter }) {
+async function loadObjectsFromCsv({ filePath, mappingPath, delimiter, matchBy }) {
     const mapping = mappingPath ? await loadMapping(mappingPath) : null;
     const { headers, rows } = await readCsv(filePath, delimiter || mapping?.delimiter || ",");
     const effectiveMapping = mapping || identityMapping(headers);
@@ -36,7 +36,7 @@ async function loadObjectsFromCsv({ filePath, mappingPath, delimiter }) {
     const mapRow = createMapper(effectiveMapping);
     const errors = [];
     const objects = [];
-    const lineById = new Map();
+    const lineByKey = new Map();
 
     for (const row of rows) {
         let object;
@@ -47,16 +47,18 @@ async function loadObjectsFromCsv({ filePath, mappingPath, delimiter }) {
             continue;
         }
 
-        if (typeof object.id !== "string" || object.id.trim() === "") {
-            errors.push(`line ${row.__line}: object has no "id"`);
+        const keyName = matchBy || "id";
+        const key = matchKey(object, matchBy);
+        if (key === null || (!matchBy && typeof object.id !== "string")) {
+            errors.push(`line ${row.__line}: object has no "${keyName}"`);
             continue;
         }
-        if (lineById.has(object.id)) {
-            errors.push(`line ${row.__line}: duplicated id "${object.id}" (first seen in line ${lineById.get(object.id)})`);
+        if (lineByKey.has(key)) {
+            errors.push(`line ${row.__line}: duplicated ${keyName} "${key}" (first seen in line ${lineByKey.get(key)})`);
             continue;
         }
 
-        lineById.set(object.id, row.__line);
+        lineByKey.set(key, row.__line);
         objects.push(object);
     }
 

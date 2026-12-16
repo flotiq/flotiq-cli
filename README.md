@@ -184,7 +184,7 @@ This command will import Content Objects from an MS Excel file to the given Cont
 
 `flotiq csv-sync [ctdName] [filePath] [flotiqApiKey]`
 
-This command makes the Content Objects of the given Content Type match a CSV file: objects missing in the file are deleted, changed ones are updated and new ones are created. Objects are matched by `id`. Unchanged objects are not sent at all, so repeated imports of a large file are fast.
+This command makes the Content Objects of the given Content Type match a CSV file: objects missing in the file are deleted, changed ones are updated and new ones are created. Objects are matched by `id` (or by the field given in `--matchBy`). Unchanged objects are not sent at all, so repeated imports of a large file are fast.
 
 Before anything is changed, the command:
 
@@ -205,6 +205,7 @@ Before anything is changed, the command:
 * `--delimiter` or `-d` - CSV delimiter, default: `delimiter` from the mapping or `,`
 * `--dryRun` - show the plan, change nothing
 * `--showPlan` - list ids of objects to delete, update and append
+* `--matchBy=[field]` - match objects by this field instead of `id`, e.g. `--matchBy=ExternalId` when objects in Flotiq have generated ids and the CSV identifier is stored in a field; matched objects keep their Flotiq ids, new objects get the `id` from the mapping or a new UUID. Every row needs a unique, non-empty value of the field, and the command stops if objects in Flotiq share a value. Not available with `--restore`
 * `--updateOnly` - do not delete objects missing in the file
 * `--forceRecreate` - delete and create changed objects instead of updating them
 * `--maxDelete=[number|percent]` - abort when the plan deletes more objects, e.g. `--maxDelete=100` or `--maxDelete=10%`

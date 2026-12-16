@@ -32,6 +32,21 @@ describe("csv-sync source", () => {
         ]);
     });
 
+    it("requires the matchBy field instead of id and reports duplicates of it", async () => {
+        const dir = await tmpDir();
+        await fs.writeFile(path.join(dir, "data.csv"), "ExternalId,title\nS1,A\nS2,B\nS1,C\n,D\n");
+
+        const error = await loadObjectsFromCsv({ filePath: path.join(dir, "data.csv"), matchBy: "ExternalId" }).catch((e) => e);
+
+        expect(error.message).toContain("2 invalid row(s)");
+        expect(error.message).toContain('line 4: duplicated ExternalId "S1" (first seen in line 2)');
+        expect(error.message).toContain('line 5: object has no "ExternalId"');
+
+        await fs.writeFile(path.join(dir, "ok.csv"), "ExternalId,title\nS1,A\n");
+        await expect(loadObjectsFromCsv({ filePath: path.join(dir, "ok.csv"), matchBy: "ExternalId" }))
+            .resolves.toEqual([{ ExternalId: "S1", title: "A" }]);
+    });
+
     it("copies columns 1:1 without a mapping", async () => {
         const dir = await tmpDir();
         await fs.writeFile(path.join(dir, "data.csv"), "id,title\nx,Hello\n");

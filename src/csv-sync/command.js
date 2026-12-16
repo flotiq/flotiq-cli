@@ -51,6 +51,12 @@ async function sync(argv) {
     if (argv.restore && argv.filePath) {
         throw new Error("Use either a CSV file or --restore, not both");
     }
+    if (argv.matchBy !== undefined && (typeof argv.matchBy !== "string" || argv.matchBy.trim() === "")) {
+        throw new Error("--matchBy needs a field name, e.g. --matchBy ExternalId");
+    }
+    if (argv.restore && argv.matchBy) {
+        throw new Error("--matchBy cannot be used with --restore, a backup is restored by id");
+    }
     if (!Number.isInteger(argv.maxFailedBatches) || argv.maxFailedBatches < 0) {
         throw new Error("--maxFailedBatches must be 0 or a positive integer");
     }
@@ -74,6 +80,7 @@ async function sync(argv) {
             filePath: argv.filePath,
             mappingPath: argv.mapping,
             delimiter: argv.delimiter,
+            matchBy: argv.matchBy,
         });
         logger.info(`Loaded ${desired.length} objects from ${argv.filePath}`);
     }
@@ -89,6 +96,7 @@ async function sync(argv) {
             showPlan: argv.showPlan,
             updateOnly: argv.updateOnly,
             forceRecreate: argv.forceRecreate,
+            matchBy: argv.matchBy,
             batchSize: argv.batchLimit,
             maxFailedBatches: argv.maxFailedBatches,
             maxDelete: argv.maxDelete,
@@ -149,6 +157,10 @@ const csvSyncCommand = {
             type: "boolean",
             default: false,
             describe: "Delete and create changed objects instead of updating them",
+        })
+        .option("matchBy", {
+            type: "string",
+            describe: "Match objects by this field instead of id (e.g. ExternalId); matched objects keep their ids, new ones get the id from the source or a new UUID",
         })
         .option("maxDelete", {
             type: "string",

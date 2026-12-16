@@ -82,6 +82,7 @@ async function runSync({ http, ctdName, desired, options = {}, confirm, log }) {
         showPlan = false,
         updateOnly = false,
         forceRecreate = false,
+        matchBy,
         batchSize = 100,
         maxFailedBatches = 1,
         maxDelete,
@@ -97,7 +98,10 @@ async function runSync({ http, ctdName, desired, options = {}, confirm, log }) {
         onPage: ({ page, totalPages, fetched }) => log.info(`Page ${page} of ${totalPages}, ${fetched} objects fetched`),
     });
 
-    const plan = buildPlan(desired, existing, { updateOnly, forceRecreate });
+    const plan = buildPlan(desired, existing, { updateOnly, forceRecreate, matchBy });
+    if (matchBy) {
+        log.info(`Objects matched by "${matchBy}"`);
+    }
     log.info(`Plan for "${ctdName}" (${existing.length} objects in Flotiq, ${desired.length} in source):\n${formatPlan(plan, showPlan)}`);
 
     const deleteLimit = resolveDeleteLimit(maxDelete, existing.length);

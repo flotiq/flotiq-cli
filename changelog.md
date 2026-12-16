@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
-* `flotiq csv-sync` - synchronize a Content Type with a CSV file (declarative column mapping, dry run, delete/update/append plan, verified backup before changes, `--restore`, stop on the first failed batch)
+* `flotiq csv-sync` - synchronize a Content Type with a CSV file (declarative column mapping, dry run, delete/update/append plan, verified backup before changes, `--restore`, stop on the first failed batch, `--matchBy` to match objects by a field other than `id`)
 
 ### Fixed
 * `flotiq import` (and space synchronization) failed on content types with required relation fields - relations are now also removed from `required` until the definitions are restored #28286
